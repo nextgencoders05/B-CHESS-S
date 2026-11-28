@@ -1,5 +1,9 @@
-(() => {
-  const $ = id => document.getElementById(id);
+function createSpecialMode(influencer, Voice) {
+  const elementId=id=>influencer && id.startsWith('vc')?'inf'+id.slice(2):id;
+  const $ = id => document.getElementById(elementId(id));
+  const modeClass=influencer?'influencer-mode':'vc-mode';
+  const piecesTable=influencer?'influencer_pieces':'vada_pieces';
+  const musicTable=influencer?'influencer_music':'vada_music';
   const roles = {King:['e8'],Queen:['d8'],Rook:['a8','h8'],Bishop:['c8','f8'],Knight:['b8','g8'],Pawn:Array.from('abcdefgh',f=>f+'7')};
   const names = 'anbu chandra guna jawa-palani macha rajan senthil thambi velu padma'.split(' ');
   const defaults = {e8:'rajan',d8:'chandra',a8:'velu',h8:'velu',...Object.fromEntries(roles.Pawn.map(s=>[s,'macha']))};
@@ -7,7 +11,7 @@
   const css=document.head.appendChild(document.createElement('style'));
   function initial(rows) {
     const pieces={};
-    for(const [slot,name] of Object.entries(defaults)) pieces[slot]={character_id:name,png:'vada/'+name+'.png'};
+    for(const [slot,name] of Object.entries(influencer?{}:defaults)) pieces[slot]={character_id:name,png:'vada/'+name+'.png'};
     return Object.assign(pieces,rows);
   }
   function positions(history=game.history({verbose:true})) {
@@ -31,23 +35,24 @@
     return pos;
   }
   async function load(){
-    const result=await window.sb.from('vada_pieces').select('*');
+    const result=await window.sb.from(piecesTable).select('*');
     if(result.error) throw result.error;
     return Object.fromEntries(result.data.map(r=>[r.slot,r]));
   }
   const valid=url=>/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(url)||/^vada\/[a-z-]+\.png$/.test(url);
-  window.VC={
+  const mode={
     speakers:async()=>initial(await load()),
     active:false,
-    leave(){generation++;music.pause();music.removeAttribute('src');music.load();$('vcIntro')?.remove();this.active=false;document.body.classList.remove('vc-mode');css.textContent='';Voice.stop();},
+    leave(){if(influencer){window.InfluencerEffects?.clear();document.body.style.removeProperty('--inf-drag-image');}generation++;music.pause();music.removeAttribute('src');music.load();$('vcIntro')?.remove();this.active=false;document.body.classList.remove(modeClass);css.textContent='';Voice.stop();},
     render(){if(!this.active)return;
       const pos=positions();
       css.textContent=game.board().flat().map((piece,i)=>piece && ({...piece,square:"abcdefgh"[i%8]+(8-Math.floor(i/8))})).filter(Boolean).map(p=>{
         const url=pos[p.square]?.png;
         const src=url&&valid(url)?url:'pieces/'+p.color+p.type+'.png';
-        return '.vc-mode #myBoard .square-'+p.square+' img[data-piece]{content:url("'+src+'");object-fit:contain}';
+        return '.'+modeClass+' #myBoard .square-'+p.square+' img[data-piece]{content:url("'+src+'");object-fit:contain}';
       }).join('\n');
     },
+    imageAt(square,history){const src=positions(history)[square]?.png;return src && valid(src)?src:null;},
     sound(m){if(!this.active)return;
       const history=game.history({verbose:true});
 
@@ -63,18 +68,22 @@
   };
   document.addEventListener('click',async e=>{
     if(e.target.closest('#soundToggleBtn')&&!soundEnabled)Voice.stop();
-    if(e.target.closest('#modeBooksBtn,#modePuzzlesBtn,#modeTournamentBtn,#modeHistoryBtn'))VC.leave();
-    if(!e.target.closest('#vcEnter,[data-vada-enter]'))return;
+    if(e.target.closest('#modeBooksBtn,#modePuzzlesBtn,#modeTournamentBtn,#modeHistoryBtn'))mode.leave();
+    if(!e.target.closest(influencer?'[data-influencer-enter]':'#vcEnter,[data-vada-enter]'))return;
     if(!currentUserId)return triggerGoogleLogin();
     if(!requireTermsAccepted()||isOnlineMatchActive||quickBot&&!quickBot.over||window.bchessTournamentActive)return;
+    const intent=generation;
+    if(influencer && (!(await window.InfluencerVisibility?.refresh()) || intent!==generation))return;
     setGameMode('bot');const ticket=++generation;
-    const intro=document.createElement('div');intro.id='vcIntro';intro.textContent='Entering Vada Chennai Mode…';document.body.append(intro);
+    const intro=document.createElement('div');intro.id=elementId('vcIntro');intro.textContent=influencer?'Entering Influencer Mode…':'Entering Vada Chennai Mode…';document.body.append(intro);
     const [rows,track]=await Promise.all([load().catch(()=>assignments),readTrack().catch(()=>defaultTrack),Voice.load(),new Promise(r=>setTimeout(r,matchMedia('(prefers-reduced-motion:reduce)').matches?100:1200))]);
     if(ticket!==generation)return;
-    intro.remove();roster=rows;VC.active=true;document.body.classList.add('vc-mode');startNewBotGame();music.src=track.url;playMusic();
+    if(influencer && !(await window.InfluencerVisibility?.refresh())){intro.remove();return;}
+    if(ticket!==generation)return;
+    intro.remove();roster=rows;mode.active=true;document.body.classList.add(modeClass);startNewBotGame();board.resize();if(track.url)music.src=track.url;playMusic();
   });
   function options(id,values){$(id).replaceChildren(...values.map(v=>new Option(v,v)));}
-  options('vcCharacter',[...names,'custom']);options('vcRole',Object.keys(roles));
+  options('vcCharacter',influencer?['custom']:[...names,'custom']);options('vcRole',Object.keys(roles));
   function roleSlots(){return roles[$('vcRole').value].map(s=>$('vcSide').value==='b'?s:s[0]+(s[1]==='7'?'2':'1'));}
   function slots(){const a=roleSlots();options('vcSlot',a.length>1?[...a,'All slots']:a);preview();}
   function draft(){const id=$('vcCharacter').value, png=pending||(!['custom','padma'].includes(id)?'vada/'+id+'.png':'');
@@ -164,6 +173,7 @@
   $('vcSave').onclick=async()=>{
     const controls=Array.from($('vcAdmin').querySelectorAll('input,select,button'));controls.forEach(c=>c.disabled=true);
     try{
+      if(influencer && !$('vcCustomName').value.trim())throw Error('Enter an influencer name.');
       const rows=draft();let png=rows[0].png;
       if(!valid(png))throw Error('Choose a PNG first.');
       if(png.startsWith('vada/')){
@@ -171,33 +181,39 @@
         png=await encode(new Blob([await r.arrayBuffer()],{type:'image/png'}));
       }
       rows.forEach(r=>r.png=png);
-      const res=await sb.from('vada_pieces').upsert(rows,{onConflict:'slot'}).select('slot,character_id,png');
+      const res=await sb.from(piecesTable).upsert(rows,{onConflict:'slot'}).select('slot,character_id,png');
       if(res.error)throw res.error;
       if(!rows.every(r=>res.data?.some(x=>x.slot===r.slot&&x.png===png&&x.character_id===r.character_id)))throw Error('Server did not confirm the assignment.');
-      res.data.forEach(r=>assignments[r.slot]=r);clearFile();preview(false);$('vcStatus').textContent='Saved for new games.';
+      res.data.forEach(r=>assignments[r.slot]=r);if(influencer && mode.active){Object.assign(roster,assignments);mode.render();}clearFile();preview(false);$('vcStatus').textContent='Saved for new games.';
     }catch(e){$('vcStatus').textContent='Save failed: '+e.message;}
     finally{controls.forEach(c=>c.disabled=false);}
   };
-  const music=new Audio(),sample=new Audio(),bucket='vada-bgm';
-  const defaultTrack={name:'Vada Chennai Mass BGM',url:'vada/default-bgm.mp3'};
-  let published=defaultTrack,enabled=localStorage.getItem('vcMusic')!=='off',blocked=false,previewURL='';
+  const music=new Audio(),sample=new Audio(),bucket=influencer?'influencer-bgm':'vada-bgm';
+  const defaultTrack=influencer?{name:'No track assigned',url:''}:{name:'Vada Chennai Mass BGM',url:'vada/default-bgm.mp3'};
+  let published=defaultTrack,enabled=localStorage.getItem(elementId('vcMusic'))!=='off',blocked=false,previewURL='';
   music.loop=true;
-  async function readTrack(){
-    const {data,error}=await sb.from('vada_music').select('name,path').maybeSingle();
+  async function trackURL(path){
+    if(!influencer)return sb.storage.from(bucket).getPublicUrl(path).data.publicUrl;
+    const {data,error}=await sb.storage.from(bucket).createSignedUrl(path,14400);
     if(error)throw error;
-    return data?{name:data.name,url:sb.storage.from(bucket).getPublicUrl(data.path).data.publicUrl}:defaultTrack;
+    return data.signedUrl;
+  }
+  async function readTrack(){
+    const {data,error}=await sb.from(musicTable).select('name,path').maybeSingle();
+    if(error)throw error;
+    return data?{name:data.name,url:await trackURL(data.path)}:defaultTrack;
   }
   function musicLabel(){
-    $('vcMusicButton').textContent=enabled&&!blocked?'🔊 BGM':'🔇 BGM';
+    $('vcMusicButton').textContent=(enabled&&!blocked?'🔊 ':'🔇 ')+(influencer?'Influencer BGM':'BGM');
     $('vcMusicButton').setAttribute('aria-label',enabled&&!blocked?'Mute BGM':'Play BGM');
     $('vcMusicButton').setAttribute('aria-pressed',String(enabled&&!blocked));
   }
   function playMusic(){
     const ticket=generation;blocked=false;musicLabel();
-    if(enabled)music.play().catch(()=>{if(ticket===generation){blocked=true;musicLabel();}});
+    if(enabled && music.getAttribute('src'))music.play().catch(()=>{if(ticket===generation){blocked=true;musicLabel();}});
     else music.pause();
   }
-  $('vcMusicButton').onclick=()=>{enabled=blocked||!enabled;localStorage.setItem('vcMusic',enabled?'on':'off');playMusic();};
+  $('vcMusicButton').onclick=()=>{enabled=blocked||!enabled;localStorage.setItem(elementId('vcMusic'),enabled?'on':'off');playMusic();};
   function stopPreview(){sample.pause();sample.removeAttribute('src');sample.load();if(previewURL)URL.revokeObjectURL(previewURL);previewURL='';}
   $('vcMusicAdmin').ontoggle=async()=>{
     if(!$('vcMusicAdmin').open){stopPreview();return;}
@@ -210,6 +226,7 @@
     if(!sample.paused){stopPreview();return;}
     stopPreview();
     const file=$('vcTrackFile').files[0];
+    if(!file && !published.url){$('vcTrackStatus').textContent='Choose an MP3 first.';return;}
     sample.src=file?(previewURL=URL.createObjectURL(file)):published.url;
     try{await sample.play();}catch(e){$('vcTrackStatus').textContent=e.message;}
   };
@@ -221,12 +238,16 @@
       const path=crypto.randomUUID()+'.mp3';
       const upload=await sb.storage.from(bucket).upload(path,file,{contentType:'audio/mpeg'});
       if(upload.error)throw upload.error;
-      const save=await sb.from('vada_music').upsert({id:1,name:file.name,path}).select('path').single();
+      const save=await sb.from(musicTable).upsert({id:1,name:file.name,path}).select('path').single();
       if(save.error)throw save.error;
       if(save.data.path!==path)throw Error('Server did not confirm the track.');
-      published={name:file.name,url:sb.storage.from(bucket).getPublicUrl(path).data.publicUrl};
+      published={name:file.name,url:await trackURL(path)};
+      if(influencer && mode.active){music.src=published.url;playMusic();}
       $('vcTrackName').textContent=file.name;$('vcTrackStatus').textContent='Saved for new games.';
     }catch(e){$('vcTrackStatus').textContent='Save failed: '+e.message;}
     finally{button.disabled=false;}
   };
-})();
+  return mode;
+}
+window.VC=createSpecialMode(false,Voice);
+window.Influencer=createSpecialMode(true,InfluencerVoice);

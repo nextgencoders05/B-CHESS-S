@@ -1,25 +1,35 @@
-const Voice=(()=>{
+function createModeVoice(influencer){
   const events={first:'First legal move',move:'Every legal move',capture:'Captures a piece',check:'Gives check',mate:'Gives checkmate',taken:'Is captured',forkmajor:'Fork or major-piece capture',forkcheck:'Fork or check',kingmate:'Own side gives checkmate (king)',kingcheck:'King receives check'};
   const targets={p:'Pawn',n:'Knight',b:'Bishop',r:'Rook',q:'Queen'};
   const ranks={King:'e',Queen:'d',Rook:'ah',Bishop:'cf',Knight:'bg',Pawn:'abcdefgh'};
-  const builtin=[
+  const builtin=influencer ? [] : [
     ['anbu','capture','bnqr',0],['chandra','forkmajor','',2],['macha','forkmajor','',3],
     ['padma','forkcheck','',4],['rajan','kingmate','',5],['rajan','kingcheck','',6],
     ['thambi','taken','',7],['thambi','capture','bnqr',8]
   ].map(([speaker,event,targets,n])=>({id:'default-'+n,speaker,event,targets,side:'b',clips:[{name:speaker+' · '+events[event],local:n}],playback:'random',cooldown:0}));
-  const bucket='vc-dialogue',seen=new Set(),state=new Map();
+  const bucket=influencer?'influencer-dialogue':'vc-dialogue', tableName=influencer?'influencer_voice_rules':'vc_voice_rules',seen=new Set(),state=new Map();
   let rules=builtin,activeAudio=null;
   function stop(){activeAudio?.pause();activeAudio=null;}
   function reset(){stop();seen.clear();state.clear();}
   async function load(strict=false){
     try{
-      const {data,error}=await sb.from('vc_voice_rules').select('*');
+      const {data,error}=await sb.from(tableName).select('*');
       if(error)throw error;
       const merged=new Map(builtin.map(r=>[r.id,r]));
+      if(influencer){
+        const clips=data.flatMap(rule=>rule.clips);
+        const paths=[...new Set(clips.map(c=>c.path).filter(Boolean))];
+        if(paths.length){
+          const signed=await sb.storage.from(bucket).createSignedUrls(paths,14400);
+          if(signed.error)throw signed.error;
+          const urls=new Map(signed.data.map(entry=>[entry.path,entry.signedUrl]));
+          clips.forEach(clip=>clip.signed=urls.get(clip.path));
+        }
+      }
       data.forEach(r=>merged.set(r.id,r));rules=[...merged.values()];
     }catch(e){if(strict)throw e;}
   }
-  function url(clip){return Number.isInteger(clip.local)?'vada/'+clip.local+'.mp3':sb.storage.from(bucket).getPublicUrl(clip.path).data.publicUrl;}
+  function url(clip){if(influencer)return clip.signed || '';return Number.isInteger(clip.local)?'vada/'+clip.local+'.mp3':sb.storage.from(bucket).getPublicUrl(clip.path).data.publicUrl;}
   function move(ctx,enabled){
     const {actor,victim,m,fork,check,mate,king}=ctx;
     const key=m.color+'/'+actor,first=!seen.has(key);seen.add(key);
@@ -40,9 +50,11 @@ const Voice=(()=>{
     stop();const sound=new Audio(url(clip));activeAudio=sound;
     sound.play().then(()=>{if(activeAudio===sound)state.set(r.id,{time:performance.now(),next:seq+1});}).catch(()=>{});
   }
-  const $=id=>document.getElementById(id);
+  const elementId=id=>influencer?'inf'+id[0].toUpperCase()+id.slice(1):id;
+  const $=id=>document.getElementById(elementId(id));
   const editor=$('voiceEditor');
   editor.innerHTML='<label>Saved rule <select id="vRule"></select></label><label>Side <select id="vSide"><option value="b">Black</option><option value="w">White</option></select></label><label>Piece role <select id="vRole"></select></label><label>Character and slot <select id="vWho"></select></label><label>When should this voice play? <select id="vEvent"></select></label><fieldset id="vTargets"><legend>Which opponent piece?</legend></fieldset><label>Upload MP3 clips <input multiple type="file" accept=".mp3,audio/mpeg" id="vFiles"></label><div id="vList"></div><label>Playback order <select id="vOrder"><option value="random">Random</option><option value="ordered">In order (alternate)</option></select></label><label>Cooldown (seconds) <input id="vDelay" type="number" min="0" step="any" value="0"></label><p id="vSummary"></p><button type="button" id="vSave">Save voice rule</button><p role="status" id="vMsg"></p>';
+  if(influencer) editor.querySelectorAll('[id]').forEach(el=>el.id=elementId(el.id));
   function options(el,pairs){el.replaceChildren(...pairs.map(([v,t])=>new Option(t,v)));}
   options($('vRole'),Object.keys(ranks).map(v=>[v,v]));options($('vEvent'),Object.entries(events));
   for(const [v,t] of [['','Any piece'],...Object.entries(targets)]){
@@ -76,7 +88,7 @@ const Voice=(()=>{
     checks().forEach(c=>c.checked=c.value?!!original?.targets.includes(c.value):!original?.targets);$('vFiles').value='';list();summary();
   }
   function menu(id=''){options($('vRule'),[['','New rule'],...rules.map(r=>[r.id,r.side.toUpperCase()+' · '+r.speaker+' · '+events[r.event]+(r.targets?' · '+r.targets:'')])]);$('vRule').value=id;select();}
-  $('voiceAdmin').ontoggle=async()=>{if(!$('voiceAdmin').open){$('vList').querySelectorAll('audio').forEach(a=>a.pause());return;}try{roster=await VC.speakers();await load(true);menu();}catch(e){$('vMsg').textContent=e.message;}};
+  $('voiceAdmin').ontoggle=async()=>{if(!$('voiceAdmin').open){$('vList').querySelectorAll('audio').forEach(a=>a.pause());return;}try{roster=await (influencer?window.Influencer:window.VC).speakers();await load(true);menu();}catch(e){$('vMsg').textContent=e.message;}};
   $('vRule').onchange=select;
   $('vSide').onchange=$('vRole').onchange=()=>{speakers();summary();};
   editor.oninput=summary;
@@ -96,10 +108,12 @@ const Voice=(()=>{
       }
       if(!saved.length&&!original)throw Error('Add a clip before saving.');
       Object.assign(r,{id:base?.id||crypto.randomUUID(),clips:saved,revision:(base?.revision||0)+1});
-      const table=sb.from('vc_voice_rules'),write=base?.revision?table.update(r).eq('id',r.id).eq('revision',base.revision):table.insert(r);
+      const table=sb.from(tableName),write=base?.revision?table.update(r).eq('id',r.id).eq('revision',base.revision):table.insert(r);
       const res=await write.select('id').single();if(res.error)throw res.error;
       await load(true);menu(r.id);$('vMsg').textContent='Saved for new matches.';
     }catch(e){$('vMsg').textContent='Save failed: '+e.message;}finally{fields.forEach(c=>c.disabled=false);}
   };
   return {move,reset,stop,load};
-})();
+}
+const Voice=createModeVoice(false);
+const InfluencerVoice=createModeVoice(true);

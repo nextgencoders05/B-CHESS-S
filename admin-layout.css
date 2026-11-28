@@ -1,0 +1,25 @@
+#adminDashboard .admin-dashboard {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:18px;padding:20px;max-width:1160px;box-sizing:border-box;background:#0c2223;color:#f2eee5;border:1px solid #615442}
+#adminDashboard .admin-dash-head {grid-column:1/-1;align-items:center;gap:12px;padding:14px 12px 22px;border-bottom:1px solid #6c5c46;min-width:0}
+#adminDashboard .admin-dash-user {min-width:0;flex-wrap:wrap;overflow-wrap:anywhere}
+#adminDashboard .admin-section {padding:clamp(16px,2vw,26px);min-width:0;border-radius:12px;border:1px solid #3d5552;background:#112c2c;overflow-wrap:anywhere}
+#adminDashboard .admin-section h3 {font:600 1.3rem Georgia,serif;color:#edd9af;margin:0 0 16px}
+#adminDashboard .admin-section details {border:1px solid #405854;background:#102727;border-radius:8px;margin:8px 0;padding:0 14px;min-width:0}
+#adminDashboard .admin-section details[open] {padding-bottom:14px}
+#adminDashboard .admin-section summary {padding:13px 0;cursor:pointer;font-weight:600}
+#adminDashboard .admin-section :is(input:not([type=checkbox]),select,textarea) {display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;min-height:40px;background:#0a2020;color:#f2eee5;border:1px solid #506764;border-radius:6px;padding:9px;margin:4px 0 12px}
+#adminDashboard :is(button,audio,img,fieldset,output,form) {max-width:100%;box-sizing:border-box;min-width:0}
+#adminDashboard .admin-section .pill-btn {min-height:40px;white-space:normal;margin:4px 2px}
+#adminDashboard .admin-section output {display:block;overflow-wrap:anywhere}
+#adminDashboard .inf-release-panel {padding:14px;border-left:3px solid #c69e59;background:#183735;border-radius:5px}
+#adminDashboard .inf-release-panel p {margin:.5rem 0}
+#adminDashboard [data-inf-release][aria-pressed=true] {background:#dec28c;color:#182625;opacity:1}
+#adminDashboard .admin-form {display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
+@media(max-width:760px){
+ #adminDashboard {padding:6px}
+ #adminDashboard .admin-dashboard {grid-template-columns:minmax(0,1fr);padding:10px;gap:12px}
+ #adminDashboard .admin-dash-head {flex-wrap:wrap;padding:8px}
+ #adminDashboard .admin-section .pill-btn,#adminDashboard summary {min-height:44px}
+ #adminDashboard .admin-section {padding:14px}
+ #adminDashboard .inf-release-options {display:grid;gap:5px}
+ #adminDashboard :is(.admin-list-head,.admin-form-actions) {flex-wrap:wrap}
+}

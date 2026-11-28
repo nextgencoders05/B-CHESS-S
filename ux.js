@@ -42,14 +42,16 @@
     const dialog = document.createElement('dialog');
     dialog.id = 'specialModes';
     dialog.setAttribute('aria-labelledby','specialModesTitle');
-    dialog.innerHTML = '<h2 id="specialModesTitle">Modes</h2><button class="pill-btn" data-vada-enter>Vada Chennai Mode</button> <button class="pill-btn" disabled>Influencer Mode · Coming Soon</button><p><button class="pill-btn" data-close>Close</button></p>';
+    dialog.innerHTML = '<h2 id="specialModesTitle">Modes</h2><button class="pill-btn" data-vada-enter>Vada Chennai Mode</button> <button class="pill-btn" data-influencer-enter disabled>Influencer Mode · Coming Soon</button><p><button class="pill-btn" data-close>Close</button></p>';
     document.body.append(dialog);
     dialog.querySelector('[data-close]').onclick = () => dialog.close();
-    dialog.querySelector('[data-vada-enter]').onclick = () => dialog.close();
+    dialog.querySelectorAll('[data-vada-enter],[data-influencer-enter]').forEach(button => button.onclick = () => dialog.close());
     function showModes() {
       panel.hidden = true;
       more.setAttribute('aria-expanded','false');
       dialog.showModal();
+      window.InfluencerVisibility?.paint();
+      window.InfluencerVisibility?.refresh();
     }
     const moreItems = [
       ['Syndicate', 'openSyndicate'],

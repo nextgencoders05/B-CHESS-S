@@ -2291,7 +2291,7 @@ function showLegalDestinations(sourceSquare) {
   const legalMoves = game.moves({ square: sourceSquare, verbose: true });
   for (const m of legalMoves) {
     const $target = $(`#myBoard .square-${m.to}`);
-    if ((window.VC?.active ? game.get(m.to) : m.captured || game.get(m.to))) {
+    if (((window.VC?.active || window.Influencer?.active) ? game.get(m.to) : m.captured || game.get(m.to))) {
       $target.addClass('legal-dest-capture');
     } else {
       $target.addClass('legal-dest-dot');
@@ -2446,6 +2446,7 @@ function onDragStart(source, piece) {
     }
   }
 
+  if(window.Influencer?.active)window.InfluencerEffects?.drag(source);
   dragActive = true;
   if (selectedSquare !== source) {
     showLegalDestinations(source);
@@ -2645,6 +2646,7 @@ function clearKingStateEffects() {
 }
 
 function showKingStateEffects() {
+  if(window.Influencer?.active)return;
   clearKingStateEffects();
   const kingColor = game.turn();
   const kingSquare = game.board().reduce((found, row, r) => {
@@ -2668,6 +2670,7 @@ function showKingStateEffects() {
 }
 
 function handleMoveEffects(move) {
+  if(window.Influencer?.active){window.Influencer.sound(move);window.InfluencerEffects?.move(move);}
   window.VC?.sound(move);
   if (game.in_checkmate()) {
     playSound('checkmate');
@@ -2678,7 +2681,7 @@ function handleMoveEffects(move) {
   } else {
     playSound('move');
   }
-  setTimeout(showKingStateEffects, 30);
+  if(!window.Influencer?.active)setTimeout(showKingStateEffects, 30);
 }
 
 // Captured Pieces Tracking & Material Score Calculation
@@ -2907,6 +2910,7 @@ function checkBotTrigger() {
 
 function updateUI() {
   window.VC?.render();
+  window.Influencer?.render();
   window.BChessPremove?.schedule();
   const currentOpening = detectOpening();
   document.getElementById('openingName').textContent = currentOpening;
@@ -2968,7 +2972,10 @@ function setGameMode(mode) {
   if (window.closePuzzleMode) window.closePuzzleMode();
   if (window.BChessBadges) window.BChessBadges.clear('myBoard');
   window.BChessPremove?.clear();
+  const leavingInfluencer=window.Influencer?.active;
+  window.Influencer?.leave();
   window.VC?.leave();
+  if(leavingInfluencer)board?.resize();
   currentMode = mode;
   setQuickMatchView(mode === 'quick' ? 'lobby' : '');
   selectedSquare = null;
@@ -3053,6 +3060,7 @@ function setGameMode(mode) {
 }
 
 function startNewBotGame() {
+  if(window.Influencer?.active){InfluencerVoice.reset();window.InfluencerEffects?.clear();}
   if(window.VC?.active)Voice.reset();
   window.BChessPremove?.clear();
   if (window.bchessTournamentActive) return;

@@ -97,17 +97,18 @@ function createSpecialMode(influencer, Voice) {
       await Promise.all(Array.from(cast.children,img=>img.decode().catch(()=>img.remove())));
       if(ticket!==generation)return;
       const title=document.createElement('strong');title.textContent='Influencer Mode';
+      intro.classList.toggle('has-cast',cast.childElementCount>0);
       intro.replaceChildren(cast,title);
-      await new Promise(resolve=>setTimeout(resolve,matchMedia('(prefers-reduced-motion:reduce)').matches?160:2700));
+      await new Promise(resolve=>setTimeout(resolve,matchMedia('(prefers-reduced-motion:reduce)').matches?160:cast.childElementCount?1780:650));
       if(!(await window.InfluencerVisibility.refresh())){intro.remove();return;}
       if(ticket!==generation)return;
     }
     const reveal=influencer && !matchMedia('(prefers-reduced-motion:reduce)').matches;
     if(reveal){
       intro.style.pointerEvents='none';
-      intro.animate([{opacity:1},{opacity:0}],{duration:300,fill:'forwards'}).finished.then(()=>intro.remove());
+      intro.animate([{opacity:1,transform:'scale(1)'},{opacity:0,transform:'scale(1.15)'}],{duration:400,easing:'cubic-bezier(.35,0,.65,1)',fill:'forwards'}).finished.then(()=>intro.remove());
     }else intro.remove();
-    roster=rows;mode.active=true;document.body.classList.add(modeClass);startNewBotGame();board.resize();if(reveal)$('boardRelativeBox').animate([{opacity:.5,scale:'.94'},{opacity:1,scale:'1'}],{duration:320,easing:'ease-out'});if(track.url)music.src=track.url;playMusic();
+    roster=rows;mode.active=true;document.body.classList.add(modeClass);startNewBotGame();board.resize();if(reveal)$('boardRelativeBox').animate([{opacity:.5,scale:'.94'},{opacity:1,scale:'1'}],{duration:400,easing:'ease-out'});if(track.url)music.src=track.url;playMusic();
   });
   function options(id,values){$(id).replaceChildren(...values.map(v=>new Option(v,v)));}
   options('vcCharacter',influencer?['custom']:[...names,'custom']);options('vcRole',Object.keys(roles));

@@ -34,12 +34,42 @@ function createSpecialMode(influencer, Voice) {
     }
     return pos;
   }
+  const artCache=new Map();
+  const localArt=new Set();
+  async function localImage(png){
+    const blob=await (await fetch(png)).blob();
+    const url=URL.createObjectURL(blob);
+    localArt.add(url);
+    return url;
+  }
   async function load(){
+    if(influencer){
+      const {data,error}=await sb.from(piecesTable).select('slot,character_id,art_id');
+      if(error)throw error;
+      // Fetch one PNG per artwork. Limit concurrent requests on phones.
+      const jobs=[...new Set(data.map(row=>row.art_id || row.slot))];
+      const resolved=new Map();
+      async function worker(){
+        while(jobs.length){
+          const key=jobs.shift();
+          if(artCache.has(key)){resolved.set(key,artCache.get(key));continue;}
+          const legacy=key.length===2;
+          const query=legacy?sb.from(piecesTable).select('png').eq('slot',key):sb.from('influencer_piece_art').select('png').eq('id',key);
+          const result=await query.single();
+          if(result.error)throw result.error;
+          const url=await localImage(result.data.png);
+          if(!legacy)artCache.set(key,url);
+          resolved.set(key,url);
+        }
+      }
+      await Promise.all(Array.from({length:Math.min(3,jobs.length)},worker));
+      return Object.fromEntries(data.map(row=>[row.slot,{...row,png:resolved.get(row.art_id || row.slot)}]));
+    }
     const result=await window.sb.from(piecesTable).select('*');
     if(result.error) throw result.error;
     return Object.fromEntries(result.data.map(r=>[r.slot,r]));
   }
-  const valid=url=>/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(url)||/^vada\/[a-z-]+\.png$/.test(url);
+  const valid=url=>localArt.has(url)||/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(url)||/^vada\/[a-z-]+\.png$/.test(url);
   const mode={
     speakers:async()=>initial(await load()),
     active:false,
@@ -83,7 +113,14 @@ function createSpecialMode(influencer, Voice) {
       if(ticket!==generation)return;
       InfluencerBoard.paint($('boardRelativeBox'),skin);
     }
-    const [rows,track]=await Promise.all([load().catch(()=>assignments),readTrack().catch(()=>defaultTrack),Voice.load(),new Promise(r=>setTimeout(r,matchMedia('(prefers-reduced-motion:reduce)').matches?100:influencer?0:1200))]);
+    let rows,track;
+    try{
+      [rows,track]=await Promise.all([influencer?load():load().catch(()=>assignments),readTrack().catch(()=>defaultTrack),Voice.load(),new Promise(r=>setTimeout(r,matchMedia('(prefers-reduced-motion:reduce)').matches?100:influencer?0:1200))]);
+    }catch(error){
+      intro.remove();
+      if(ticket===generation)alert('Could not load Influencer characters. '+error.message);
+      return;
+    }
     if(ticket!==generation)return;
     if(influencer && !(await window.InfluencerVisibility?.refresh())){intro.remove();return;}
     if(ticket!==generation)return;
@@ -221,6 +258,16 @@ function createSpecialMode(influencer, Voice) {
       if(png.startsWith('vada/')){
         const r=await fetch(png);if(!r.ok)throw Error('Character image unavailable.');
         png=await encode(new Blob([await r.arrayBuffer()],{type:'image/png'}));
+      }
+      if(influencer){
+        $('vcStatus').textContent='Saving artwork…';
+        const url=await localImage(png);
+        const {data:id,error}=await sb.rpc('save_influencer_piece',{p_slots:rows.map(r=>r.slot),p_name:rows[0].character_id,p_png:png});
+        if(error){URL.revokeObjectURL(url);localArt.delete(url);throw error;}
+        artCache.set(id,url);
+        for(const row of rows)assignments[row.slot]={...row,art_id:id,png:url};
+        if(mode.active){Object.assign(roster,assignments);mode.render();}
+        clearFile();preview(false);$('vcStatus').textContent='Saved for new games.';return;
       }
       rows.forEach(r=>r.png=png);
       const res=await sb.from(piecesTable).upsert(rows,{onConflict:'slot'}).select('slot,character_id,png');

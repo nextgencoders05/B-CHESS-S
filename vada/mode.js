@@ -76,11 +76,19 @@ function createSpecialMode(influencer, Voice) {
     if(influencer && (!(await window.InfluencerVisibility?.refresh()) || intent!==generation))return;
     setGameMode('bot');const ticket=++generation;
     const intro=document.createElement('div');intro.id=elementId('vcIntro');intro.textContent=influencer?'Entering Influencer Mode…':'Entering Vada Chennai Mode…';document.body.append(intro);
+    let skin;
+    if(influencer){
+      try{skin=await InfluencerBoard.read();}
+      catch(error){intro.remove();if(ticket===generation)alert('Could not load the Influencer board. '+error.message);return;}
+      if(ticket!==generation)return;
+      InfluencerBoard.paint($('boardRelativeBox'),skin);
+      intro.classList.add('inf-lit');
+    }
     const [rows,track]=await Promise.all([load().catch(()=>assignments),readTrack().catch(()=>defaultTrack),Voice.load(),new Promise(r=>setTimeout(r,matchMedia('(prefers-reduced-motion:reduce)').matches?100:1200))]);
     if(ticket!==generation)return;
     if(influencer && !(await window.InfluencerVisibility?.refresh())){intro.remove();return;}
     if(ticket!==generation)return;
-    intro.remove();roster=rows;mode.active=true;document.body.classList.add(modeClass);startNewBotGame();board.resize();if(track.url)music.src=track.url;playMusic();
+    intro.remove();roster=rows;mode.active=true;document.body.classList.add(modeClass);startNewBotGame();board.resize();if(influencer && !matchMedia('(prefers-reduced-motion:reduce)').matches)$('boardRelativeBox').animate([{opacity:.5,scale:'.94'},{opacity:1,scale:'1'}],{duration:320,easing:'ease-out'});if(track.url)music.src=track.url;playMusic();
   });
   function options(id,values){$(id).replaceChildren(...values.map(v=>new Option(v,v)));}
   options('vcCharacter',influencer?['custom']:[...names,'custom']);options('vcRole',Object.keys(roles));

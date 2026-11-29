@@ -2517,6 +2517,7 @@ function createPlayBoard(id, config) {
   let dropping = false;
   const widget = Chessboard(id, {
     ...config,
+    calibratedGrid: () => id === 'myBoard' && window.Influencer?.active,
     snapSpeed: reduced() ? 1 : 65,
     snapbackSpeed: reduced() ? 1 : 95,
     onDrop: (...args) => {

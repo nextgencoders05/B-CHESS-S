@@ -452,7 +452,7 @@
   <!-- Libraries: jQuery, Chess.js, Chessboard.js -->
   <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
-  <script src="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.js"></script>
+  <script src="influencer/chessboard-1.0.0.min.js"></script>
   <!-- Supabase (backend) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
@@ -720,6 +720,12 @@
         <div class="inf-release-options"><button type="button" class="pill-btn" data-inf-release="private" disabled>View Only Admin</button>
         <button type="button" class="pill-btn" data-inf-release="public" disabled>Publish to All</button></div>
         <output id="infVisibilityMessage" role="status"></output></div>
+        <details id="infBoardEditor"><summary>Influencer Mode · Board</summary>
+        <fieldset disabled id="infBoardFields"><label>Replacement PNG (up to 8 MiB)<input type="file" accept="image/png,.png" id="infBoardFile"></label>
+        <div id="infBoardStage"><div id="infBoardGrid"></div></div>
+        <p>Set each grid edge as a percentage from the image’s left or top edge.</p>
+        <div id="infBoardEdges"></div><button type="button" id="infBoardSave" class="pill-btn">Save board</button></fieldset>
+        <output id="infBoardMessage" role="status"></output></details>
         <details id="infAdmin"><summary>Influencer Pieces</summary><label>Side <select id="infSide"><option value="b">Black</option><option value="w">White</option></select></label><label>Upload image (PNG, JPG, WebP) <input type="file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" id="infFile"></label><label>Character <select id="infCharacter"></select></label><label id="infCustomLabel">Influencer name <input id="infCustomName" maxlength="60"></label><label>Role <select id="infRole"></select></label><label>Starting slot <select id="infSlot"></select></label><div id="infPreview"></div><button id="infSave" class="pill-btn">Save assignment</button><output id="infStatus" role="status"></output></details>
         <details id="infVoiceAdmin"><summary>Influencer Character Voices</summary><div id="infVoiceEditor"></div></details><details id="infMusicAdmin"><summary>Influencer BGM</summary><p>Current track: <strong id="infTrackName">Loading…</strong></p><label>Upload MP3 <input id="infTrackFile" type="file" accept=".mp3,audio/mpeg"></label><button id="infListen" class="pill-btn">Preview</button><button id="infPublish" class="pill-btn">Save BGM</button><output id="infTrackStatus" role="status"></output></details></section><section class="admin-section"><h3>🧩 Puzzles</h3>
         <label for="puzzleFormat">Import format</label>
@@ -799,5 +805,5 @@
   <script src="connection-quality.js"></script>
   <script src="interaction-update.js"></script>
   <link rel="stylesheet" href="interaction-update.css" />
-<link rel="stylesheet" href="vada/mode.css"><script src="vada/voices.js"></script><link rel="stylesheet" href="syndicate.css"><script src="syndicate.js"></script><script src="vada/mode.js"></script><link rel="stylesheet" href="influencer/mode.css"><script src="influencer/effects.js"></script><link rel="stylesheet" href="club-tools.css"><script src="release.js"></script><script src="club-tools.js"></script><script src="messages.js"></script><link rel="stylesheet" href="admin-layout.css"><script src="influencer/visibility.js"></script></body>
+<link rel="stylesheet" href="vada/mode.css"><script src="vada/voices.js"></script><link rel="stylesheet" href="syndicate.css"><script src="syndicate.js"></script><script src="influencer/board.js"></script><script src="vada/mode.js"></script><link rel="stylesheet" href="influencer/mode.css"><script src="influencer/effects.js"></script><link rel="stylesheet" href="club-tools.css"><script src="release.js"></script><script src="club-tools.js"></script><script src="messages.js"></script><link rel="stylesheet" href="admin-layout.css"><script src="influencer/visibility.js"></script></body>
 </html>

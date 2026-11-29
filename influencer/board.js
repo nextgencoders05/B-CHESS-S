@@ -1,6 +1,6 @@
 const InfluencerBoard = (() => {
   const el = id => document.getElementById(id);
-  const original = {png:'influencer/board.jpg', l:7.3568, t:6.640625, r:92.6433, b:92.643225, ratio:1};
+  const original = {png:null, l:0, t:0, r:100, b:100, ratio:1};
   const stage = el('infBoardStage'), grid = el('infBoardGrid');
   const fields = el('infBoardFields'), message = el('infBoardMessage');
   const inputs = {};
@@ -14,12 +14,12 @@ const InfluencerBoard = (() => {
   async function read() {
     const {data,error} = await sb.from('influencer_board').select('*').eq('id',1).maybeSingle();
     if(error) throw Error(error.message);
-    return data ? decode(data) : {...original};
+    return data?.design_version >= 2 ? decode(data) : {...original};
   }
   function paint(target, skin) {
     const style = target.style;
     target.dataset.infGrid = skin.png===original.png?'original':'custom';
-    style.setProperty('--inf-surface','url("'+new URL(skin.png,document.baseURI).href+'")');
+    style.setProperty('--inf-surface',skin.png ? 'url("'+new URL(skin.png,document.baseURI).href+'")' : 'none');
     style.setProperty('--inf-ratio',skin.ratio);
     for(const [key,value] of Object.entries({left:skin.l,top:skin.t,width:skin.r-skin.l,height:skin.b-skin.t}))
       style.setProperty('--inf-'+key,value+'%');
@@ -53,6 +53,7 @@ const InfluencerBoard = (() => {
       const chess=new Chess();grid.replaceChildren();
       for(let rank=8;rank>=1;rank--)for(const file of 'abcdefgh'){
         const sq=file+rank,p=chess.get(sq),cell=document.createElement('span');
+        cell.className=(file.charCodeAt(0)+rank)%2?'light':'dark';
         if(p){const img=new Image();img.src=pieces[sq]?.png || 'pieces/'+p.color+p.type+'.png';cell.append(img);}
         grid.append(cell);
       }
@@ -74,7 +75,7 @@ const InfluencerBoard = (() => {
     busy=true;fields.disabled=true;message.textContent='Saving…';
     try{
       const {png,l,t,r,b}=draft;
-      const {error}=await sb.from('influencer_board').upsert({id:1,png,l,t,r,b}).select('id').single();
+      const {error}=await sb.from('influencer_board').upsert({id:1,design_version:2,png,l,t,r,b}).select('id').single();
       if(error)throw Error(error.message);
       if(Influencer.active){paint(el('boardRelativeBox'),draft);board.resize();}
       message.textContent='Board saved.';

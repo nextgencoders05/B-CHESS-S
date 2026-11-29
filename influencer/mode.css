@@ -6,17 +6,17 @@ body:not(.influencer-mode) #infMusicButton {display:none!important}
 #infPreview img {width:95%;height:95%;object-fit:contain}
 #infAdmin label,#infVoiceEditor label {display:block;margin:.6rem 0}
 #infVoiceEditor audio,#infVoiceEditor input,#infVoiceEditor select {max-width:100%}
-.influencer-mode #boardRelativeBox {background:url(board.jpg) center/100% 100% no-repeat}
+.influencer-mode #boardRelativeBox {background:transparent}
 .influencer-mode #myBoard,.influencer-mode #boardRelativeBox .arrow-overlay {
-  position:absolute;left:7.3568%;top:6.640625%;width:85.2865%;height:86.0026%;
+  position:absolute;
 }
 .influencer-mode #myBoard {border:0!important;border-radius:0!important;box-shadow:none!important;overflow:visible;background:transparent!important}
 .influencer-mode #myBoard .board-b72b1 {
   width:100%!important;height:100%!important;border:0!important;background:transparent!important;
-  display:grid;grid-template-rows:168fr 168fr 166fr 166fr 165fr 165fr 160fr 165fr;
+  display:grid;grid-template-rows:repeat(8,minmax(0,1fr));
 }
 .influencer-mode #myBoard > div {height:100%}
-.influencer-mode #myBoard .row-5277c {display:grid;grid-template-columns:165fr 163fr 164fr 163fr 163fr 164fr 163fr 166fr;min-height:0}
+.influencer-mode #myBoard .row-5277c {display:grid;grid-template-columns:repeat(8,minmax(0,1fr));min-height:0}
 .influencer-mode #myBoard .clearfix-7da63 {display:none}
 .influencer-mode #myBoard .square-55d63 {width:100%!important;height:100%!important;min-width:0;min-height:0;background-color:transparent!important;background-image:none!important}
 .influencer-mode #myBoard img[data-piece] {width:100%!important;height:100%!important;object-fit:contain}
@@ -34,15 +34,20 @@ body:not(.influencer-mode) #infMusicButton {display:none!important}
 body.influencer-mode > img.piece-417db {content:var(--inf-drag-image,normal);object-fit:contain}
 .influencer-mode #boardRelativeBox,#infBoardStage {background-image:var(--inf-surface);background-position:center;background-size:100% 100%;background-repeat:no-repeat;aspect-ratio:var(--inf-ratio,1)}
 .influencer-mode #myBoard,.influencer-mode #boardRelativeBox .arrow-overlay,#infBoardGrid {left:var(--inf-left);top:var(--inf-top);width:var(--inf-width);height:var(--inf-height)}
-.influencer-mode [data-inf-grid=custom] #myBoard .board-b72b1 {grid-template-rows:repeat(8,minmax(0,1fr))}
-.influencer-mode [data-inf-grid=custom] #myBoard .row-5277c {grid-template-columns:repeat(8,minmax(0,1fr))}
 #infBoardStage {position:relative;width:100%;margin:12px auto}
 #infBoardGrid {position:absolute;display:grid;grid-template:repeat(8,minmax(0,1fr))/repeat(8,minmax(0,1fr));outline:1px solid white}
 #infBoardGrid span {box-shadow:inset 0 0 0 1px #918c87a0;min-height:0}
 #infBoardGrid img {display:block;width:100%;height:100%;object-fit:contain}
 #infBoardEdges {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
-#infIntro {isolation:isolate;overflow:hidden;background:#100c1b;color:#fff4e0;text-align:center;padding:1rem}
-#infIntro::before {content:"";position:absolute;inset:-45%;z-index:-1;background:radial-gradient(ellipse at 22% 40%,#712973,transparent 35%),radial-gradient(ellipse at 70% 65%,#126678,transparent 38%),linear-gradient(125deg,transparent 42%,#383180 49%,transparent 56%)}
-#infIntro.inf-lit::before {animation:inf-lights 1.2s ease-in-out both}
-@keyframes inf-lights {from{transform:translateX(-8%) rotate(-8deg)}to{transform:translateX(8%) rotate(8deg)}}
-@media(prefers-reduced-motion:reduce){#infIntro.inf-lit::before{animation:none}}
+
+#infIntro {align-content:center;gap:4vh;overflow:hidden;background:radial-gradient(ellipse at 50% 38%,#885335 0%,#51191e 38%,#151113 76%);color:#f5d39a}
+#infIntro .cast {display:flex;align-items:end;justify-content:center;width:min(88vw,820px);gap:2%}
+#infIntro img {object-fit:contain;width:30%;height:min(36vh,32vw);animation:inf-arrive .85s ease-out both}
+#infIntro .left {--from:-70vw}
+#infIntro .right {--from:70vw;order:2}
+#infIntro .center {order:1;animation:inf-settle .8s .7s both}
+#infIntro strong {animation:inf-title .55s 1.5s both}
+@keyframes inf-arrive {from{transform:translateX(var(--from));opacity:0}}
+@keyframes inf-settle {0%{opacity:0;transform:translateY(-20%)}65%{transform:translateY(4%)}}
+@keyframes inf-title {from{opacity:0;transform:translateY(.4em)}}
+@media(prefers-reduced-motion:reduce){#infIntro img,#infIntro strong{animation:none}}

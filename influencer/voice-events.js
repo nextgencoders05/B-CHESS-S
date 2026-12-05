@@ -7,12 +7,14 @@ function influencerVoiceFacts(game, history, roster, prior, current) {
   // chess.js 0.10 does not expose a before-FEN on verbose moves.
   for (const previous of history.slice(0, -1)) before.move(previous);
 
-  function attacks(position, side) {
+  function forSide(position, side) {
     const fen = position.fen().split(' ');
     if (fen[1] !== side) fen[3] = '-';
     fen[1] = side;
-    const probe = new Chess(fen.join(' '));
-    return probe.moves({verbose:true}).filter(move => move.captured);
+    return new Chess(fen.join(' '));
+  }
+  function attacks(position, side) {
+    return forSide(position, side).moves({verbose:true}).filter(move => move.captured);
   }
   const oldAttacks = attacks(before, m.color);
   const attacksNow = attacks(game, m.color);
@@ -37,6 +39,20 @@ function influencerVoiceFacts(game, history, roster, prior, current) {
     const sameSide = rule.side === m.color;
     const assigned = Object.entries(roster).some(([sq,p]) => sideOf(sq) === rule.side && p.character_id === rule.speaker);
     switch(rule.event) {
+      case 'kingcheckorcapture':
+        return own && m.piece === 'k' && !!m.captured ||
+          !sameSide && checked && roster['e'+(enemy==='w'?1:8)]?.character_id === rule.speaker;
+      case 'queenimmobile': {
+        const afterSide = forSide(game, rule.side);
+        const beforeSide = forSide(before, rule.side);
+        return Object.entries(current).some(([square, piece]) => {
+          if (piece.character_id !== rule.speaker || game.get(square)?.type !== 'q' ||
+              game.get(square).color !== rule.side) return false;
+          const from = square === m.to && m.piece === 'q' ? m.from : square;
+          return before.get(from)?.type === 'q' && before.get(from).color === rule.side &&
+            beforeSide.moves({square:from}).length > 0 && afterSide.moves({square}).length === 0;
+        });
+      }
       case 'first': return own && first;
       case 'firstpromotion': return own && (first || !!m.promotion);
       case 'threatened': return !sameSide && newlyThreatened.some(move => current[move.to]?.character_id === rule.speaker);

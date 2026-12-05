@@ -1,6 +1,7 @@
 function createModeVoice(influencer){
   const events={first:'First legal move',move:'Every legal move',capture:'Captures a piece',check:'Gives check',mate:'Gives checkmate',taken:'Is captured',forkmajor:'Fork or major-piece capture',forkcheck:'Fork or check',kingmate:'Own side gives checkmate (king)',kingcheck:'King receives check'};
   if(influencer) Object.assign(events,{
+    kingcheckorcapture:'King receives check or makes a capture',queenimmobile:'Queen loses her last legal move',
     threatened:'Opponent creates a capture threat',piececheck:'This piece gives check',
     queenlost:'Own queen is captured',fork:'This piece forks two targets',
     majorfork:'Fork includes a rook or queen',majororcheck:'New major-piece threat or check',
@@ -44,7 +45,7 @@ function createModeVoice(influencer){
       data.forEach(r=>merged.set(r.id,r));rules=[...merged.values()];
     }catch(e){if(strict)throw e;}
   }
-  function url(clip){if(influencer)return clip.signed || '';return Number.isInteger(clip.local)?'vada/'+clip.local+'.mp3':sb.storage.from(bucket).getPublicUrl(clip.path).data.publicUrl;}
+  function url(clip){if(influencer)return clip.signed || (clip.embedded?.startsWith('data:audio/mpeg;base64,') ? clip.embedded : '');return Number.isInteger(clip.local)?'vada/'+clip.local+'.mp3':sb.storage.from(bucket).getPublicUrl(clip.path).data.publicUrl;}
   function move(ctx,enabled){
     const {actor,victim,m,fork,check,mate,king}=ctx;
     const key=m.color+'/'+actor,first=!seen.has(key);seen.add(key);
@@ -70,8 +71,8 @@ function createModeVoice(influencer){
       for(const {r} of eligible){
         const next=state.get(r.id)?.next||0;
         const clip=r.clips[r.playback==='ordered'?next%r.clips.length:Math.floor(Math.random()*r.clips.length)];
-        if(!url(clip)||queued.has(clip.path))continue;
-        queued.add(clip.path);queue.push(clip);
+        if(!url(clip)||queued.has(clip.path || clip.embedded))continue;
+        queued.add(clip.path || clip.embedded);queue.push(clip);
         state.set(r.id,{time:performance.now(),next:next+1});
       }
       playNext();return;
@@ -135,6 +136,7 @@ function createModeVoice(influencer){
       const base=original||same, saved=original?[]:[...(same?.clips||[])];
       for(const c of clips){
         if(c.file&&!c.path){const path=crypto.randomUUID()+'.mp3';const res=await sb.storage.from(bucket).upload(path,c.file,{contentType:'audio/mpeg'});if(res.error)throw res.error;c.path=path;}
+        if(influencer && c.embedded){saved.push({name:c.name,embedded:c.embedded});continue;}
         saved.push(c.local===undefined?{name:c.name,path:c.path}:{name:c.name,local:c.local});
       }
       if(!saved.length&&!original)throw Error('Add a clip before saving.');

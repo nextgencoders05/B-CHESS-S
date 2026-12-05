@@ -282,7 +282,7 @@ function createSpecialMode(influencer, Voice) {
     finally{controls.forEach(c=>c.disabled=false);}
   };
   const music=new Audio(),sample=new Audio(),bucket=influencer?'influencer-bgm':'vada-bgm';
-  const defaultTrack=influencer?{name:'No track assigned',url:''}:{name:'Vada Chennai Mass BGM',url:'vada/default-bgm.mp3'};
+  const defaultTrack=influencer?{name:'Anirudh Mass BGM',url:'influencer/default-bgm.mp3'}:{name:'Vada Chennai Mass BGM',url:'vada/default-bgm.mp3'};
   let published=defaultTrack,enabled=localStorage.getItem(elementId('vcMusic'))!=='off',blocked=false,previewURL='';
   music.loop=true;
   async function trackURL(path){

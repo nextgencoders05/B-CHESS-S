@@ -20,7 +20,7 @@ function influencerVoiceFacts(game, history, roster, prior, current) {
   const attacksNow = attacks(game, m.color);
   const ownTargets = attacksNow.filter(move => move.from === m.to);
   const newlyThreatened = attacksNow.filter(move => !oldAttacks.some(old => old.to === move.to));
-  const major = type => type === 'r' || type === 'q';
+  const major = type => ['n','b','r','q'].includes(type);
   const oldActorTargets = oldAttacks.filter(move => move.from === m.from);
   const targets = new Set(ownTargets.map(move => move.to));
   const directCheck = ownTargets.some(move => move.captured === 'k');
@@ -58,6 +58,7 @@ function influencerVoiceFacts(game, history, roster, prior, current) {
       case 'threatened': return !sameSide && newlyThreatened.some(move => current[move.to]?.character_id === rule.speaker);
       case 'piececheck': return own && directCheck && checked;
       case 'fork': return own && fork;
+      case 'forkmajor': return own && (fork || major(m.captured));
       case 'majorfork': return own && fork && ownTargets.some(move => major(move.captured));
       case 'majororcheck': return own && (directCheck && checked || ownTargets.some(move =>
         major(move.captured) && !oldActorTargets.some(old => old.to === move.to)));

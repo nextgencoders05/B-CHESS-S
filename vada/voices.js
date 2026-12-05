@@ -4,7 +4,7 @@ function createModeVoice(influencer){
     kingcheckorcapture:'King receives check or makes a capture',queenimmobile:'Queen loses her last legal move',
     threatened:'Opponent creates a capture threat',piececheck:'This piece gives check',
     queenlost:'Own queen is captured',fork:'This piece forks two targets',
-    majorfork:'Fork includes a rook or queen',majororcheck:'New major-piece threat or check',
+    majorfork:'Fork includes a knight, bishop, rook or queen',majororcheck:'New major-piece threat or check',
     firstpromotion:'First move or promotion',repeatcheck:'King receives consecutive checks',
     kingreply:'King moves in reply to this queen’s check',win:'Own side wins'
   });

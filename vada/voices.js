@@ -1,5 +1,12 @@
 function createModeVoice(influencer){
   const events={first:'First legal move',move:'Every legal move',capture:'Captures a piece',check:'Gives check',mate:'Gives checkmate',taken:'Is captured',forkmajor:'Fork or major-piece capture',forkcheck:'Fork or check',kingmate:'Own side gives checkmate (king)',kingcheck:'King receives check'};
+  if(influencer) Object.assign(events,{
+    threatened:'Opponent creates a capture threat',piececheck:'This piece gives check',
+    queenlost:'Own queen is captured',fork:'This piece forks two targets',
+    majorfork:'Fork includes a rook or queen',majororcheck:'New major-piece threat or check',
+    firstpromotion:'First move or promotion',repeatcheck:'King receives consecutive checks',
+    kingreply:'King moves in reply to this queen’s check',win:'Own side wins'
+  });
   const targets={p:'Pawn',n:'Knight',b:'Bishop',r:'Rook',q:'Queen'};
   const ranks={King:'e',Queen:'d',Rook:'ah',Bishop:'cf',Knight:'bg',Pawn:'abcdefgh'};
   const builtin=influencer ? [] : [
@@ -9,8 +16,16 @@ function createModeVoice(influencer){
   ].map(([speaker,event,targets,n])=>({id:'default-'+n,speaker,event,targets,side:'b',clips:[{name:speaker+' · '+events[event],local:n}],playback:'random',cooldown:0}));
   const bucket=influencer?'influencer-dialogue':'vc-dialogue', tableName=influencer?'influencer_voice_rules':'vc_voice_rules',seen=new Set(),state=new Map();
   let rules=builtin,activeAudio=null;
-  function stop(){activeAudio?.pause();activeAudio=null;}
-  function reset(){stop();seen.clear();state.clear();}
+  const playedPositions=new Set(), queue=[];
+  function playNext(){
+    if(!queue.length || activeAudio)return;
+    const clip=queue.shift(),sound=new Audio(url(clip));
+    activeAudio=sound;
+    const advance=()=>{if(activeAudio===sound){activeAudio=null;playNext();}};
+    sound.onended=advance;sound.onerror=advance;sound.play().catch(advance);
+  }
+  function stop(){queue.length=0;activeAudio?.pause();activeAudio=null;}
+  function reset(){stop();playedPositions.clear();seen.clear();state.clear();}
   async function load(strict=false){
     try{
       const {data,error}=await sb.from(tableName).select('*');
@@ -34,17 +49,33 @@ function createModeVoice(influencer){
     const {actor,victim,m,fork,check,mate,king}=ctx;
     const key=m.color+'/'+actor,first=!seen.has(key);seen.add(key);
     if(!enabled)return;
+    if(influencer){
+      if(playedPositions.has(ctx.positionKey))return;
+      playedPositions.add(ctx.positionKey);
+    }
     const eligible=[];
     for(const r of rules){
       const related=r.event==='taken'?victim:['kingmate','kingcheck'].includes(r.event)?king:actor;
       const side=['taken','kingcheck'].includes(r.event)?(m.color==='b'?'w':'b'):m.color;
-      if(r.side!==side||r.speaker!==related||!r.clips.length)continue;
-      const score={first:first&&6,move:1,capture:m.captured&&(!r.targets||r.targets.includes(m.captured))&&(r.targets?8:5),check:check&&5,mate:mate&&10,taken:9,forkmajor:(fork||['r','q'].includes(m.captured))&&5,forkcheck:(fork||check)&&5,kingmate:mate&&10,kingcheck:check&&!mate&&5}[r.event];
+      const special=ctx.match?.(r);
+      if(!r.clips.length || (special===undefined ? r.side!==side||r.speaker!==related : !special))continue;
+      const score=special===true?8:({first:first&&6,move:1,capture:m.captured&&(!r.targets||r.targets.includes(m.captured))&&(r.targets?8:5),check:check&&5,mate:mate&&10,taken:9,forkmajor:(fork||['r','q'].includes(m.captured))&&5,forkcheck:(fork||check)&&5,kingmate:mate&&10,kingcheck:check&&!mate&&5}[r.event]);
       const previous=state.get(r.id);
       if(score && !(previous && performance.now()-previous.time<1000*r.cooldown))eligible.push({r,score});
     }
     eligible.sort((a,b)=>b.score-a.score);
     if(!eligible.length)return;
+    if(influencer){
+      const queued=new Set();
+      for(const {r} of eligible){
+        const next=state.get(r.id)?.next||0;
+        const clip=r.clips[r.playback==='ordered'?next%r.clips.length:Math.floor(Math.random()*r.clips.length)];
+        if(!url(clip)||queued.has(clip.path))continue;
+        queued.add(clip.path);queue.push(clip);
+        state.set(r.id,{time:performance.now(),next:next+1});
+      }
+      playNext();return;
+    }
     const r=eligible[0].r, seq=state.get(r.id)?.next||0;
     const clip=r.clips[r.playback==='ordered'?seq%r.clips.length:Math.floor(Math.random()*r.clips.length)];
     stop();const sound=new Audio(url(clip));activeAudio=sound;

@@ -40,7 +40,7 @@ body.influencer-mode > img.piece-417db {content:var(--inf-drag-image,normal);obj
 #infBoardGrid img {display:block;width:100%;height:100%;object-fit:contain}
 #infBoardEdges {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
 
-#infIntro {align-content:center;gap:4vh;overflow:hidden;background:radial-gradient(ellipse at 50% 38%,#885335 0%,#51191e 38%,#151113 76%);color:#f5d39a}
+#infIntro {align-content:center;gap:4vh;overflow:hidden;background:radial-gradient(ellipse at 50% 38%,#661b21,#110d0e 70%);color:#f5d39a}
 #infIntro .cast {display:flex;align-items:end;justify-content:center;width:min(88vw,820px);gap:2%}
 #infIntro img {object-fit:contain;width:30%;height:min(36vh,32vw);animation:inf-arrive .85s ease-out both}
 #infIntro .left {--from:-70vw}
@@ -48,8 +48,10 @@ body.influencer-mode > img.piece-417db {content:var(--inf-drag-image,normal);obj
 #infIntro .center {order:1;animation:inf-settle .8s .7s both}
 #infIntro .cast:empty {display:none}
 #infIntro strong {color:#efd092;background:linear-gradient(#fff1c8,#efcb84 55%,#d9a44e);background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent;animation:inf-title .32s ease-out both}
-#infIntro.has-cast strong {animation-delay:1s}
+#infIntro.has-cast strong {animation-delay:.85s}
 @keyframes inf-arrive {from{transform:translateX(var(--from));opacity:0}}
 @keyframes inf-settle {0%{opacity:0;transform:translateY(-20%)}65%{transform:translateY(4%)}}
 @keyframes inf-title {from{opacity:0;transform:translateY(.4em)}}
 @media(prefers-reduced-motion:reduce){#infIntro img,#infIntro strong{animation:none}}
+
+@media(prefers-reduced-motion:no-preference){#infIntro.cast-ready .cast{animation:vcFade 1s ease-out}}

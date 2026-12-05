@@ -92,7 +92,7 @@ function createSpecialMode(influencer, Voice) {
       const targets=new Set(new Chess(fen.join(' ')).moves({square:m.to,verbose:true}).filter(x=>x.captured).map(x=>x.to));
       const fork=targets.size+(game.in_check()?1:0)>=2;
       const king=Object.entries(positions()).find(([sq])=>game.get(sq)?.type==='k' && game.get(sq).color===(game.in_checkmate()?m.color:game.turn()));
-      Voice.move({actor,victim,m,fork,check:game.in_check(),mate:game.in_checkmate(),king:king?.[1].character_id},soundEnabled);
+      Voice.move({match:influencer?influencerVoiceFacts(game,history,roster,prior,positions(history)):undefined,positionKey:influencer?history.length+'/'+game.fen():undefined,actor,victim,m,fork,check:game.in_check(),mate:game.in_checkmate(),king:king?.[1].character_id},soundEnabled);
 
     }
   };
@@ -105,7 +105,7 @@ function createSpecialMode(influencer, Voice) {
     const intent=generation;
     if(influencer && (!(await window.InfluencerVisibility?.refresh()) || intent!==generation))return;
     setGameMode('bot');const ticket=++generation;
-    const intro=document.createElement('div');intro.id=elementId('vcIntro');intro.textContent=influencer?'Entering Influencer Mode…':'Entering Vada Chennai Mode…';document.body.append(intro);
+    const intro=document.createElement('div');intro.id=elementId('vcIntro');intro.textContent=influencer?'Influencer Mode':'Entering Vada Chennai Mode…';document.body.append(intro);
     let skin;
     if(influencer){
       try{skin=await InfluencerBoard.read();}
@@ -115,6 +115,7 @@ function createSpecialMode(influencer, Voice) {
     }
     let rows,track;
     try{
+      if(influencer && window.InfluencerVisibility.isAdmin())await window.importInfluencerVoices();
       [rows,track]=await Promise.all([influencer?load():load().catch(()=>assignments),readTrack().catch(()=>defaultTrack),Voice.load(),new Promise(r=>setTimeout(r,matchMedia('(prefers-reduced-motion:reduce)').matches?100:influencer?0:1200))]);
     }catch(error){
       intro.remove();
@@ -138,8 +139,9 @@ function createSpecialMode(influencer, Voice) {
       if(!(await window.InfluencerVisibility.refresh())){intro.remove();return;}
       if(ticket!==generation)return;
       const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
-      const lead=reduced?160:cast.childElementCount?1380:450;
+      const lead=reduced?160:1200;
       intro.replaceChildren(cast,title);
+      intro.classList.add('cast-ready');
       if(!reduced){
         const duration=lead+300;
         intro.animate([

@@ -44,6 +44,7 @@
     queueMicrotask(() => {
       scheduled = false;
       if (!queued) { if (selected && !waiting()) clear(); return; }
+      if (window.Influencer?.active && Influencer.deferForDialogue(schedule)) return;
       const q = queued;
       if (!enabled || !color() || game.game_over() || q.mode !== currentMode || q.room !== currentRoomCode || game.history().length < q.ply) { clear(); return; }
       if (game.turn() !== color() || pendingOnlineMove || isBotThinking) return;

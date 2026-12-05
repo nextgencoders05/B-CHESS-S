@@ -71,6 +71,8 @@ function createSpecialMode(influencer, Voice) {
   }
   const valid=url=>localArt.has(url)||/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(url)||/^vada\/[a-z-]+\.png$/.test(url);
   const mode={
+    dialogueBusy:Voice.busy,
+    deferForDialogue:Voice.defer,
     speakers:async()=>initial(await load()),
     active:false,
     leave(){if(influencer){window.InfluencerEffects?.clear();document.body.style.removeProperty('--inf-drag-image');}generation++;music.pause();music.removeAttribute('src');music.load();$('vcIntro')?.remove();this.active=false;document.body.classList.remove(modeClass);css.textContent='';Voice.stop();},
@@ -97,7 +99,7 @@ function createSpecialMode(influencer, Voice) {
     }
   };
   document.addEventListener('click',async e=>{
-    if(e.target.closest('#soundToggleBtn')&&!soundEnabled)Voice.stop();
+    if(e.target.closest('#soundToggleBtn')&&!soundEnabled)Voice.stop(true);
     if(e.target.closest('#modeBooksBtn,#modePuzzlesBtn,#modeTournamentBtn,#modeHistoryBtn'))mode.leave();
     if(!e.target.closest(influencer?'[data-influencer-enter]':'#vcEnter,[data-vada-enter]'))return;
     if(!currentUserId)return triggerGoogleLogin();

@@ -18,14 +18,47 @@ function createModeVoice(influencer){
   const bucket=influencer?'influencer-dialogue':'vc-dialogue', tableName=influencer?'influencer_voice_rules':'vc_voice_rules',seen=new Set(),state=new Map();
   let rules=builtin,activeAudio=null;
   const playedPositions=new Set(), queue=[];
+  const waiting=new Set();
+  let stallTimer;
+  function busy(){return influencer && !!activeAudio;}
+  function defer(callback){
+    if(!busy())return false;
+    waiting.add(callback);
+    return true;
+  }
+  function resume(){
+    const callbacks=[...waiting];waiting.clear();
+    callbacks.forEach(callback=>callback());
+  }
   function playNext(){
     if(!queue.length || activeAudio)return;
     const clip=queue.shift(),sound=new Audio(url(clip));
     activeAudio=sound;
-    const advance=()=>{if(activeAudio===sound){activeAudio=null;playNext();}};
+    const advance=()=>{
+      if(activeAudio!==sound)return;
+      clearTimeout(stallTimer);
+      sound.onended=sound.onerror=sound.ontimeupdate=null;
+      sound.pause();
+      activeAudio=null;
+      if(queue.length)playNext();else resume();
+    };
+    // A failed network stream need not emit an error. Only time out if
+    // playback has made no progress, regardless of the clip's duration.
+    let lastTime=sound.currentTime;
+    function checkProgress(){
+      if(activeAudio!==sound)return;
+      if(sound.currentTime===lastTime){advance();return;}
+      lastTime=sound.currentTime;
+      stallTimer=setTimeout(checkProgress,15000);
+    }
+    stallTimer=setTimeout(checkProgress,15000);
     sound.onended=advance;sound.onerror=advance;sound.play().catch(advance);
   }
-  function stop(){queue.length=0;activeAudio?.pause();activeAudio=null;}
+  function stop(resumeTurn=false){
+    clearTimeout(stallTimer);
+    queue.length=0;activeAudio?.pause();activeAudio=null;
+    if(resumeTurn)resume();else waiting.clear();
+  }
   function reset(){stop();playedPositions.clear();seen.clear();state.clear();}
   async function load(strict=false){
     try{
@@ -146,7 +179,7 @@ function createModeVoice(influencer){
       await load(true);menu(r.id);$('vMsg').textContent='Saved for new matches.';
     }catch(e){$('vMsg').textContent='Save failed: '+e.message;}finally{fields.forEach(c=>c.disabled=false);}
   };
-  return {move,reset,stop,load};
+  return {move,reset,stop,load,busy,defer};
 }
 const Voice=createModeVoice(false);
 const InfluencerVoice=createModeVoice(true);

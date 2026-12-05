@@ -2316,6 +2316,7 @@ function analyzePosition() {
 }
 
 function requestBotMove() {
+  if (window.Influencer?.active && Influencer.deferForDialogue(requestBotMove)) return;
   if (game.game_over() || isBotThinking || quickBot?.over || quickBot?.leaving || game.turn() === playerColor) return;
   if (!stockfish || !engineReady) return;
   isBotThinking = true;
@@ -2350,6 +2351,10 @@ function requestBotMove() {
 }
 
 function executeBotMove(uci) {
+  if (window.Influencer?.active && Influencer.deferForDialogue(requestBotMove)) {
+    isBotThinking = false;
+    return;
+  }
   if (!uci || uci === '(none)' || (quickBot && quickBot.over)) {
     isBotThinking = false;
     return;
@@ -2398,6 +2403,7 @@ function finishPromotionChoice(piece) {
 }
 
 function applyHumanMove(source, target, promotion = 'q') {
+  if (window.Influencer?.active && Influencer.dialogueBusy()) return false;
   if (currentMode === 'bot' && (game.turn() !== playerColor || isBotThinking || quickBot?.over || quickBot?.leaving)) return false;
   if (currentMode === 'friend' && currentRoomCode) {
     return submitOnlineMove(source, target, promotion); // Preview only; server commits the move.
@@ -2422,6 +2428,7 @@ let lastDropSquare = null;
 let lastDropWasMove = false;
 
 function onDragStart(source, piece) {
+  if (window.Influencer?.active && Influencer.dialogueBusy()) return false;
   if (!inBoardTouch && Date.now() - lastBoardTouchEnd < 450) return false;
   if (window.BChessPremove?.waiting()) return window.BChessPremove.drag(source, piece);
   if (isWaitingForOpponent) return false;
@@ -2576,6 +2583,7 @@ function onSnapEnd() {
 
 // Universal Click & Touch handler for mobile & desktop
 function handleSquareClick(square) {
+  if (window.Influencer?.active && Influencer.dialogueBusy()) return;
   if (window.BChessPremove?.click(square)) return;
   if (isWaitingForOpponent) return;
   if (currentMode === 'quick' || pendingOnlineMove) return;

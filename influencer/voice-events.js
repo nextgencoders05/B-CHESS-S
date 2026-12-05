@@ -54,7 +54,15 @@ function influencerVoiceFacts(game, history, roster, prior, current) {
         });
       }
       case 'first': return own && first;
-      case 'firstpromotion': return own && (first || !!m.promotion);
+      case 'firstpromotion': {
+        if (rule.side === 'w' && rule.speaker === 'custom:kisthenics') {
+          if (!own || m.piece !== 'p') return false;
+          if (m.promotion) return true;
+          return first && !earlier.some(previous => previous.color === m.color &&
+            previous.piece === 'p' && roster[previous.from]?.character_id === rule.speaker);
+        }
+        return own && (first || !!m.promotion);
+      }
       case 'threatened': return !sameSide && newlyThreatened.some(move => current[move.to]?.character_id === rule.speaker);
       case 'piececheck': return own && directCheck && checked;
       case 'fork': return own && fork;

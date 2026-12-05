@@ -20,6 +20,8 @@ function createModeVoice(influencer){
   const playedPositions=new Set(), queue=[];
   const waiting=new Set();
   let stallTimer;
+  let beamPlays=0, beamReadyAt=0;
+  const isD7Beam=r=>r.side==='b' && r.speaker==='custom:d7' && r.event==='kingcheckorcapture';
   function busy(){return influencer && !!activeAudio;}
   function defer(callback){
     if(!busy())return false;
@@ -32,7 +34,7 @@ function createModeVoice(influencer){
   }
   function playNext(){
     if(!queue.length || activeAudio)return;
-    const clip=queue.shift(),sound=new Audio(url(clip));
+    const {clip,beam}=queue.shift(),sound=new Audio(url(clip));
     activeAudio=sound;
     const advance=()=>{
       if(activeAudio!==sound)return;
@@ -52,14 +54,22 @@ function createModeVoice(influencer){
       stallTimer=setTimeout(checkProgress,15000);
     }
     stallTimer=setTimeout(checkProgress,15000);
-    sound.onended=advance;sound.onerror=advance;sound.play().catch(advance);
+    sound.onended=()=>{
+      if(activeAudio!==sound)return;
+      if(beam && ++beamPlays===2){
+        beamPlays=0;
+        beamReadyAt=performance.now()+10000;
+      }
+      advance();
+    };
+    sound.onerror=advance;sound.play().catch(advance);
   }
   function stop(resumeTurn=false){
     clearTimeout(stallTimer);
     queue.length=0;activeAudio?.pause();activeAudio=null;
     if(resumeTurn)resume();else waiting.clear();
   }
-  function reset(){stop();playedPositions.clear();seen.clear();state.clear();}
+  function reset(){stop();beamPlays=0;beamReadyAt=0;playedPositions.clear();seen.clear();state.clear();}
   async function load(strict=false){
     try{
       const {data,error}=await sb.from(tableName).select('*');
@@ -102,10 +112,12 @@ function createModeVoice(influencer){
     if(influencer){
       const queued=new Set();
       for(const {r} of eligible){
+        const beam=isD7Beam(r);
+        if(beam && performance.now()<beamReadyAt)continue;
         const next=state.get(r.id)?.next||0;
         const clip=r.clips[r.playback==='ordered'?next%r.clips.length:Math.floor(Math.random()*r.clips.length)];
         if(!url(clip)||queued.has(clip.path || clip.embedded))continue;
-        queued.add(clip.path || clip.embedded);queue.push(clip);
+        queued.add(clip.path || clip.embedded);queue.push({clip,beam});
         state.set(r.id,{time:performance.now(),next:next+1});
       }
       playNext();return;

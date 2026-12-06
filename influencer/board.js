@@ -12,7 +12,7 @@ const InfluencerBoard = (() => {
     return {...row, ratio:image.naturalWidth/image.naturalHeight};
   }
   async function read() {
-    const {data,error} = await sb.from('influencer_board').select('*').eq('id',1).maybeSingle();
+    const {data,error} = await sb.from('influencer_board').select('*').eq('id',1).gte('design_version',2).maybeSingle();
     if(error) throw Error(error.message);
     return data?.design_version >= 2 ? decode(data) : {...original};
   }

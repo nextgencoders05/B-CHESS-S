@@ -58,5 +58,5 @@ window.InfluencerVisibility = (() => {
   document.addEventListener('visibilitychange',()=>{if(!document.hidden && watching())void refresh();});
   new MutationObserver(()=>{if(el('adminDashboard').style.display==='flex')void refresh();}).observe(el('adminDashboard'),{attributes:true,attributeFilter:['style']});
   void refresh();
-  return {refresh,paint,isAdmin:()=>allowed() && state.admin};
+  return {refresh,paint,allowed,isAdmin:()=>allowed() && state.admin};
 })();

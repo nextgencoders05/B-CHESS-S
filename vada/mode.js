@@ -42,40 +42,85 @@ function createSpecialMode(influencer, Voice) {
     localArt.add(url);
     return url;
   }
+  async function readInfluencerRoster(){
+    const {data,error}=await sb.from(piecesTable).select('slot,character_id,art_id');
+    if(error)throw error;
+    const rows=Object.fromEntries(data.map(row=>[row.slot,row]));
+    const groups=new Map();
+    for(const row of data){
+      const key=row.art_id || row.slot;
+      if(!groups.has(key))groups.set(key,[]);
+      groups.get(key).push(row);
+    }
+    const jobs=Array.from(groups.keys());
+    // Start the three portraits first. The board needs the assignments for
+    // move/voice rules immediately, but can paint each PNG as it arrives.
+    const portraits=[];
+    async function fetchArt(key){
+      const members=groups.get(key);
+      let url=artCache.get(key);
+      if(!url){
+        const query=members[0].art_id
+          ? sb.from('influencer_piece_art').select('png').eq('id',key)
+          : sb.from(piecesTable).select('png').eq('slot',key);
+        const result=await query.single();
+        if(result.error)throw result.error;
+        url=await localImage(result.data.png);
+        if(members[0].art_id)artCache.set(key,url);
+      }
+      for(const row of members)row.png=url;
+      if(mode.active && roster===rows)mode.render();
+      return url;
+    }
+    const errors=[];
+    async function worker(){
+      while(jobs.length){
+        const task=fetchArt(jobs.shift());
+        if(portraits.length<3)portraits.push(task);
+        try{await task;}catch(error){errors.push(error);}
+      }
+    }
+    const artwork=Promise.all(Array.from({length:Math.min(3,jobs.length)},worker)).then(()=>{
+      if(errors.length)throw errors[0];
+    });
+    // Admin previews require the whole set. In-game, failed artwork uses
+    // the standard piece and is retried on the next entry.
+    artwork.catch(error=>console.warn('Influencer artwork:',error.message));
+    const cast=Promise.all(portraits.map(async(task,index)=>{
+      try{
+        const img=new Image();
+        img.src=await task;img.alt='';img.className=['left','right','center'][index];
+        await img.decode();
+        return img;
+      }catch{return null;}
+    }));
+    return {rows,artwork,cast};
+  }
   async function load(){
     if(influencer){
-      const {data,error}=await sb.from(piecesTable).select('slot,character_id,art_id');
-      if(error)throw error;
-      // Fetch one PNG per artwork. Limit concurrent requests on phones.
-      const jobs=[...new Set(data.map(row=>row.art_id || row.slot))];
-      const resolved=new Map();
-      async function worker(){
-        while(jobs.length){
-          const key=jobs.shift();
-          if(artCache.has(key)){resolved.set(key,artCache.get(key));continue;}
-          const legacy=key.length===2;
-          const query=legacy?sb.from(piecesTable).select('png').eq('slot',key):sb.from('influencer_piece_art').select('png').eq('id',key);
-          const result=await query.single();
-          if(result.error)throw result.error;
-          const url=await localImage(result.data.png);
-          if(!legacy)artCache.set(key,url);
-          resolved.set(key,url);
-        }
-      }
-      await Promise.all(Array.from({length:Math.min(3,jobs.length)},worker));
-      return Object.fromEntries(data.map(row=>[row.slot,{...row,png:resolved.get(row.art_id || row.slot)}]));
+      const {rows,artwork}=await readInfluencerRoster();
+      await artwork;
+      return rows;
     }
     const result=await window.sb.from(piecesTable).select('*');
     if(result.error) throw result.error;
     return Object.fromEntries(result.data.map(r=>[r.slot,r]));
   }
   const valid=url=>localArt.has(url)||/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(url)||/^vada\/[a-z-]+\.png$/.test(url);
+  let loadingVoices=null, pendingDialogue=null;
   const mode={
-    dialogueBusy:Voice.busy,
-    deferForDialogue:Voice.defer,
+    dialogueBusy:()=>!!pendingDialogue || Voice.busy(),
+    deferForDialogue(callback){
+      if(!pendingDialogue)return Voice.defer(callback);
+      const ticket=generation;
+      pendingDialogue.then(()=>{
+        if(ticket===generation && mode.active && !Voice.defer(callback))callback();
+      });
+      return true;
+    },
     speakers:async()=>initial(await load()),
     active:false,
-    leave(){if(influencer){window.InfluencerEffects?.clear();document.body.style.removeProperty('--inf-drag-image');}generation++;music.pause();music.removeAttribute('src');music.load();$('vcIntro')?.remove();this.active=false;document.body.classList.remove(modeClass);css.textContent='';Voice.stop();},
+    leave(){loadingVoices=null;pendingDialogue=null;if(influencer){window.InfluencerEffects?.clear();document.body.style.removeProperty('--inf-drag-image');}generation++;music.pause();music.removeAttribute('src');music.load();$('vcIntro')?.remove();this.active=false;document.body.classList.remove(modeClass);css.textContent='';Voice.stop();},
     render(){if(!this.active)return;
       const pos=positions();
       css.textContent=game.board().flat().map((piece,i)=>piece && ({...piece,square:"abcdefgh"[i%8]+(8-Math.floor(i/8))})).filter(Boolean).map(p=>{
@@ -94,69 +139,99 @@ function createSpecialMode(influencer, Voice) {
       const targets=new Set(new Chess(fen.join(' ')).moves({square:m.to,verbose:true}).filter(x=>x.captured).map(x=>x.to));
       const fork=targets.size+(game.in_check()?1:0)>=2;
       const king=Object.entries(positions()).find(([sq])=>game.get(sq)?.type==='k' && game.get(sq).color===(game.in_checkmate()?m.color:game.turn()));
-      Voice.move({match:influencer?influencerVoiceFacts(game,history,roster,prior,positions(history)):undefined,positionKey:influencer?history.length+'/'+game.fen():undefined,actor,victim,m,fork,check:game.in_check(),mate:game.in_checkmate(),king:king?.[1].character_id},soundEnabled);
+      const context={match:influencer?influencerVoiceFacts(game,history,roster,prior,positions(history)):undefined,positionKey:influencer?history.length+'/'+game.fen():undefined,actor,victim,m,fork,check:game.in_check(),mate:game.in_checkmate(),king:king?.[1].character_id};
+      if(!loadingVoices){Voice.move(context,soundEnabled);return;}
+      // Keep the first move responsive when signing audio URLs is slow.
+      // Resolve its dialogue before allowing the following turn.
+      const ticket=generation;
+      const dialogue=loadingVoices.then(()=>{
+        if(ticket===generation && mode.active && context.positionKey===game.history().length+'/'+game.fen())Voice.move(context,soundEnabled);
+      }).finally(()=>{if(pendingDialogue===dialogue)pendingDialogue=null;});
+      pendingDialogue=dialogue;
 
     }
   };
+  let prepared=null;
+  function prepareEntry(){
+    const user=currentUserId;
+    if(prepared && prepared.user===user && performance.now()-prepared.time<15000)return prepared;
+    const entry={user,time:performance.now(),roster:readInfluencerRoster(),skin:InfluencerBoard.read(),
+      voices:Voice.load(),track:readTrack().catch(()=>defaultTrack)};
+    prepared=entry;
+    // A speculative read may fail while the menu is open. Retry on entry.
+    Promise.all([entry.roster,entry.skin,entry.voices]).catch(()=>{if(prepared===entry)prepared=null;});
+    return entry;
+  }
+  if(influencer){
+    mode.warmEntry=()=>{
+      if(currentUserId && window.InfluencerVisibility?.allowed())prepareEntry();
+    };
+    document.addEventListener('bchess-admin-open',()=>{prepared=null;});
+  }
   document.addEventListener('click',async e=>{
     if(e.target.closest('#soundToggleBtn')&&!soundEnabled)Voice.stop(true);
     if(e.target.closest('#modeBooksBtn,#modePuzzlesBtn,#modeTournamentBtn,#modeHistoryBtn'))mode.leave();
     if(!e.target.closest(influencer?'[data-influencer-enter]':'#vcEnter,[data-vada-enter]'))return;
     if(!currentUserId)return triggerGoogleLogin();
     if(!requireTermsAccepted()||isOnlineMatchActive||quickBot&&!quickBot.over||window.bchessTournamentActive)return;
-    const intent=generation;
-    if(influencer && (!(await window.InfluencerVisibility?.refresh()) || intent!==generation))return;
-    setGameMode('bot');const ticket=++generation;
+    if(influencer && (!window.InfluencerVisibility?.allowed() || $('vcIntro')))return;
+    if(!influencer)setGameMode('bot');
+    let ticket=++generation;
     const intro=document.createElement('div');
     intro.id=elementId('vcIntro');
-    if(influencer){
-      const title=document.createElement('strong');
-      title.textContent='Entering into Influencer Mode';
-      intro.append(title);
-    }else intro.textContent='Entering Vada Chennai Mode…';
+    intro.textContent=influencer?'Entering into Influencer Mode':'Entering Vada Chennai Mode…';
     document.body.append(intro);
-    let rows,track,skin;
+    const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
+    const duration=reduced?100:1200;
+    const started=performance.now();
+    const entrance=new Promise(resolve=>setTimeout(resolve,duration));
+    let rows,track,entry;
     try{
       if(influencer){
-        const voices=window.InfluencerVisibility.isAdmin()
-          ? window.importInfluencerVoices().then(()=>Voice.load())
-          : Voice.load();
-        [rows,track,skin]=await Promise.all([load(),readTrack().catch(()=>defaultTrack),InfluencerBoard.read(),voices]);
+        const access=window.InfluencerVisibility.refresh();
+        entry=prepareEntry();
+        prepared=null;
+        const allowed=await access;
+        if(!allowed || ticket!==generation){
+          intro.remove();
+          if(ticket===generation)e.target.closest('dialog')?.showModal();
+          return;
+        }
+        entry.roster.then(({cast})=>cast).then(images=>{
+          if(!intro.isConnected || ticket!==generation || !window.InfluencerVisibility.allowed() ||
+             performance.now()-started>duration-250)return;
+          const group=document.createElement('div');group.className='cast';
+          group.append(...images.filter(Boolean));
+          intro.append(group);
+        }).catch(()=>{});
+        const [pieces,skin]=await Promise.all([entry.roster,entry.skin,entrance]);
+        if(ticket!==generation || !window.InfluencerVisibility.allowed()){
+          intro.remove();
+          if(ticket===generation)e.target.closest('dialog')?.showModal();
+          return;
+        }
+        setGameMode('bot');
+        ticket=++generation;
+        loadingVoices=entry.voices;
+        entry.voices.finally(()=>{if(ticket===generation)loadingVoices=null;});
+        rows=pieces.rows;
+        InfluencerBoard.paint($('boardRelativeBox'),skin);
       }else{
-        [rows,track]=await Promise.all([load().catch(()=>assignments),readTrack().catch(()=>defaultTrack),Voice.load(),
-          new Promise(r=>setTimeout(r,matchMedia('(prefers-reduced-motion:reduce)').matches?100:1200))]);
+        [rows,track]=await Promise.all([load().catch(()=>assignments),readTrack().catch(()=>defaultTrack),Voice.load(),entrance]);
       }
     }catch(error){
       intro.remove();
-      if(ticket===generation)alert('Could not load Influencer characters. '+error.message);
+      if(ticket===generation)alert('Could not load the mode. '+error.message);
       return;
     }
     if(ticket!==generation)return;
-    if(influencer){
-      const cast=document.createElement('div');
-      cast.className='cast';
-      const images=[...new Set(Object.values(rows).map(row=>row.png).filter(url=>url && valid(url)))].slice(0,3);
-      for(const [index,src] of images.entries()){
-        const img=new Image();img.src=src;img.alt='';img.className=['left','right','center'][index];cast.append(img);
-      }
-      const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
-      const access=window.InfluencerVisibility.refresh();
-      await Promise.all(Array.from(cast.children,img=>img.decode().catch(()=>img.remove())));
-      if(ticket!==generation)return;
-      intro.prepend(cast);
-      if(!reduced)await new Promise(resolve=>setTimeout(resolve,260));
-      if(!(await access)){intro.remove();return;}
-      if(ticket!==generation)return;
-      InfluencerBoard.paint($('boardRelativeBox'),skin);
-      if(reduced)intro.remove();
-      else{
-        intro.style.pointerEvents='none';
-        intro.animate([{transform:'scale(1)',opacity:1},{transform:'scale(1.2)',opacity:0}],
-          {duration:160,easing:'ease-in',fill:'forwards'}).finished.then(()=>intro.remove());
-      }
-    }
-    if(!influencer)intro.remove();
-    roster=rows;mode.active=true;document.body.classList.add(modeClass);startNewBotGame();board.resize();if(track.url)music.src=track.url;playMusic();
+    intro.remove();
+    roster=rows;mode.active=true;document.body.classList.add(modeClass);startNewBotGame();board.resize();
+    if(influencer)track=await entry.track;
+    if(ticket!==generation)return;
+    if(track.url)music.src=track.url;
+    playMusic();
+    if(influencer && window.InfluencerVisibility.isAdmin())void window.importInfluencerVoices();
   });
   function options(id,values){$(id).replaceChildren(...values.map(v=>new Option(v,v)));}
   options('vcCharacter',influencer?['custom']:[...names,'custom']);options('vcRole',Object.keys(roles));

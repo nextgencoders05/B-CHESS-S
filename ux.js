@@ -51,7 +51,7 @@
       more.setAttribute('aria-expanded','false');
       dialog.showModal();
       window.InfluencerVisibility?.paint();
-      window.InfluencerVisibility?.refresh();
+      window.InfluencerVisibility?.refresh().then(allowed=>{if(allowed && dialog.open)window.Influencer?.warmEntry();});
     }
     const moreItems = [
       ['Syndicate', 'openSyndicate'],
@@ -78,7 +78,7 @@
       };
       panel.append(button);
     }
-    more.onclick=function(){panel.hidden=!panel.hidden;more.setAttribute('aria-expanded',String(!panel.hidden));};nav.appendChild(more);nav.appendChild(panel);
+    more.onclick=function(){panel.hidden=!panel.hidden;if(!panel.hidden)window.Influencer?.warmEntry();more.setAttribute('aria-expanded',String(!panel.hidden));};nav.appendChild(more);nav.appendChild(panel);
     document.addEventListener('click',function(e){if(!nav.contains(e.target)){panel.hidden=true;more.setAttribute('aria-expanded','false');}});
     document.body.appendChild(nav);
     function sync() {

@@ -107,25 +107,30 @@ function createSpecialMode(influencer, Voice) {
     const intent=generation;
     if(influencer && (!(await window.InfluencerVisibility?.refresh()) || intent!==generation))return;
     setGameMode('bot');const ticket=++generation;
-    const intro=document.createElement('div');intro.id=elementId('vcIntro');intro.textContent=influencer?'Influencer Mode':'Entering Vada Chennai Mode…';document.body.append(intro);
-    let skin;
+    const intro=document.createElement('div');
+    intro.id=elementId('vcIntro');
     if(influencer){
-      try{skin=await InfluencerBoard.read();}
-      catch(error){intro.remove();if(ticket===generation)alert('Could not load the Influencer board. '+error.message);return;}
-      if(ticket!==generation)return;
-      InfluencerBoard.paint($('boardRelativeBox'),skin);
-    }
-    let rows,track;
+      const title=document.createElement('strong');
+      title.textContent='Entering into Influencer Mode';
+      intro.append(title);
+    }else intro.textContent='Entering Vada Chennai Mode…';
+    document.body.append(intro);
+    let rows,track,skin;
     try{
-      if(influencer && window.InfluencerVisibility.isAdmin())await window.importInfluencerVoices();
-      [rows,track]=await Promise.all([influencer?load():load().catch(()=>assignments),readTrack().catch(()=>defaultTrack),Voice.load(),new Promise(r=>setTimeout(r,matchMedia('(prefers-reduced-motion:reduce)').matches?100:influencer?0:1200))]);
+      if(influencer){
+        const voices=window.InfluencerVisibility.isAdmin()
+          ? window.importInfluencerVoices().then(()=>Voice.load())
+          : Voice.load();
+        [rows,track,skin]=await Promise.all([load(),readTrack().catch(()=>defaultTrack),InfluencerBoard.read(),voices]);
+      }else{
+        [rows,track]=await Promise.all([load().catch(()=>assignments),readTrack().catch(()=>defaultTrack),Voice.load(),
+          new Promise(r=>setTimeout(r,matchMedia('(prefers-reduced-motion:reduce)').matches?100:1200))]);
+      }
     }catch(error){
       intro.remove();
       if(ticket===generation)alert('Could not load Influencer characters. '+error.message);
       return;
     }
-    if(ticket!==generation)return;
-    if(influencer && !(await window.InfluencerVisibility?.refresh())){intro.remove();return;}
     if(ticket!==generation)return;
     if(influencer){
       const cast=document.createElement('div');
@@ -134,28 +139,21 @@ function createSpecialMode(influencer, Voice) {
       for(const [index,src] of images.entries()){
         const img=new Image();img.src=src;img.alt='';img.className=['left','right','center'][index];cast.append(img);
       }
+      const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
+      const access=window.InfluencerVisibility.refresh();
       await Promise.all(Array.from(cast.children,img=>img.decode().catch(()=>img.remove())));
       if(ticket!==generation)return;
-      const title=document.createElement('strong');title.textContent='Influencer Mode';
-      intro.classList.toggle('has-cast',cast.childElementCount>0);
-      if(!(await window.InfluencerVisibility.refresh())){intro.remove();return;}
+      intro.prepend(cast);
+      if(!reduced)await new Promise(resolve=>setTimeout(resolve,260));
+      if(!(await access)){intro.remove();return;}
       if(ticket!==generation)return;
-      const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
-      const lead=reduced?160:1200;
-      intro.replaceChildren(cast,title);
-      intro.classList.add('cast-ready');
-      if(!reduced){
-        const duration=lead+300;
-        intro.animate([
-          {transform:'scale(1)',opacity:1},
-          {transform:'scale(1.045)',opacity:1,offset:lead/duration,easing:'cubic-bezier(.4,.03,.75,.65)'},
-          {transform:'scale(1.18)',opacity:0}
-        ],{duration,fill:'forwards'}).finished.then(()=>intro.remove());
-      }
-      await new Promise(resolve=>setTimeout(resolve,lead));
+      InfluencerBoard.paint($('boardRelativeBox'),skin);
       if(reduced)intro.remove();
-      else intro.style.pointerEvents='none';
-      if(ticket!==generation)return;
+      else{
+        intro.style.pointerEvents='none';
+        intro.animate([{transform:'scale(1)',opacity:1},{transform:'scale(1.2)',opacity:0}],
+          {duration:160,easing:'ease-in',fill:'forwards'}).finished.then(()=>intro.remove());
+      }
     }
     if(!influencer)intro.remove();
     roster=rows;mode.active=true;document.body.classList.add(modeClass);startNewBotGame();board.resize();if(track.url)music.src=track.url;playMusic();

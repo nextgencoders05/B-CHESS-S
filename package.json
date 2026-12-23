@@ -1,0 +1,30 @@
+{
+  "name": "bchess-android",
+  "version": "1.0.6",
+  "private": true,
+  "description": "Android wrapper for B Chess. The website does not use this file.",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build:www": "node scripts/build-www.mjs",
+    "sync": "npm run build:www && cap sync android",
+    "apk:debug": "npm run sync && cd android && ./gradlew assembleDebug",
+    "apk:release": "npm run sync && cd android && ./gradlew assembleRelease",
+    "aab:release": "npm run sync && cd android && ./gradlew bundleRelease"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.2.0",
+    "@capacitor/app": "9.0.3",
+    "@capacitor/browser": "9.0.3",
+    "@capacitor/clipboard": "9.0.3",
+    "@capacitor/core": "9.2.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.0",
+    "@chrisoakman/chessboardjs": "1.0.0",
+    "@supabase/supabase-js": "2.121.0",
+    "chess.js": "0.10.3",
+    "jquery": "3.7.1"
+  }
+}

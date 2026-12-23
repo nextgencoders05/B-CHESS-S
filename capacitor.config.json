@@ -1,0 +1,10 @@
+{
+  "appId": "io.github.nextgencoders05.bchess",
+  "appName": "B Chess",
+  "webDir": "www",
+  "backgroundColor": "#071a1e",
+  "loggingBehavior": "debug",
+  "plugins": {
+    "SystemBars": { "style": "DARK", "initialViewportFitValueHint": "cover" }
+  }
+}

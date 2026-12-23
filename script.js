@@ -1501,7 +1501,7 @@ function listenForChat(code) {
 function escapeHtml(str) {
   const d = document.createElement("div");
   d.innerText = str;
-  return d.innerHTML;
+  return d.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
 // --- WEBRTC LIVE VOICE CHAT ---

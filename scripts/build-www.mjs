@@ -38,6 +38,8 @@ replaceOnce('<script src="pwa.js"></script>', '');
 replaceOnce('<link rel="manifest" href="manifest.webmanifest" />', '');
 replaceOnce('<script src="supabase-compat.js"></script>',
   '<script src="supabase-compat.js"></script>\n  <script src="native-app.js"></script>');
+// Android keeps every screen clear of the status and navigation bars.
+replaceOnce(', viewport-fit=cover', '');
 writeFileSync(join(out, 'index.html'), html);
 
 // Copy every local file index.html refers to, and fail if one is missing.

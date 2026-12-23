@@ -5,6 +5,6 @@
   "backgroundColor": "#071a1e",
   "loggingBehavior": "debug",
   "plugins": {
-    "SystemBars": { "style": "DARK", "initialViewportFitValueHint": "cover" }
+    "SystemBars": { "style": "DARK" }
   }
 }
